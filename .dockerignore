@@ -4,3 +4,8 @@ data
 node_modules
 test
 rules.json
+deploy
+.wrangler
+wrangler.jsonc
+.github
+docs

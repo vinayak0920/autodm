@@ -1,0 +1,31 @@
+// Deploy: from the repo root, `npx wrangler deploy` (Docker must be running), or push to
+// main with the "Deploy to Cloudflare" GitHub Action set up (see README).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "autodm",
+  "main": "deploy/cloudflare/worker.js",
+  "compatibility_date": "2026-11-24",
+  "observability": { "enabled": true },
+  "containers": [
+    {
+      "class_name": "AutoDM",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "./Dockerfile" } }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "AUTODM", "class_name": "AutoDM" }]
+  },
+  "exports": {
+    "AutoDM": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "vars": {
+    "PUBLIC_URL": "https://apavin.com",
+    "BASE_PATH": "/autodm",
+    "AUTH_MODE": "sso",
+    "SSO_START_URL": "https://apavin.com/autodm/start",
+    "MONGODB_DB": "autodm",
+    "GITHUB_URL": "https://github.com/vinayak0920/autodm",
+    "LOG_LEVEL": "info"
+  }
+}

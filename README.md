@@ -247,6 +247,15 @@ npm run cloud
 
 Storage is a JSON file in `DATA_DIR` by default, or MongoDB when `MONGODB_URI` is set. Run **one instance** per database: duplicate protection lives in memory and is written behind.
 
+### Deploy on Cloudflare
+
+AutoDM runs as a [Cloudflare Container](https://developers.cloudflare.com/containers/) behind a small Worker (`deploy/cloudflare/worker.js`, config in `wrangler.jsonc`). One named instance handles everything and sleeps after 30 idle minutes; state lives in MongoDB, so it carries on after waking. Needs the Workers Paid plan.
+
+1. Edit `vars` in `wrangler.jsonc` (your `PUBLIC_URL`, `SSO_START_URL`).
+2. Add the secrets once: `npx wrangler secret put IG_APP_ID`, then the same for `IG_APP_SECRET`, `WEBHOOK_VERIFY_TOKEN`, `SESSION_SECRET`, `ENCRYPTION_KEY`, `SSO_SECRET` and `MONGODB_URI`. In MongoDB Atlas, allow access from anywhere (0.0.0.0/0), because container IPs are not fixed.
+3. Deploy with `npx wrangler deploy` (Docker must be running), or add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as GitHub repository secrets and every push to `main` deploys through `.github/workflows/deploy-cloudflare.yml`.
+4. Point your site's `/autodm` rewrite at `https://autodm.<your-subdomain>.workers.dev`.
+
 ### Hosting it behind your own login
 
 With `AUTH_MODE=sso`, AutoDM trusts a short-lived token from your site instead of having its own accounts. Your site answers `/autodm/start`:

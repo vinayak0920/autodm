@@ -15,7 +15,8 @@
     "test-webhook": "node scripts/test-webhook.js",
     "refresh-token": "node scripts/refresh-token.js",
     "subscribe": "node scripts/subscribe.js",
-    "cloud": "node src/cloud/index.js"
+    "cloud": "node src/cloud/index.js",
+    "deploy:cloudflare": "wrangler deploy"
   },
   "engines": {
     "node": ">=20"
@@ -43,5 +44,8 @@
     "type": "git",
     "url": "https://github.com/vinayak0920/autodm.git"
   },
-  "author": "Vinayak Kaushal <vinayak@apavin.com> (https://apavin.com)"
+  "author": "Vinayak Kaushal <vinayak@apavin.com> (https://apavin.com)",
+  "devDependencies": {
+    "wrangler": "^4.169.0"
+  }
 }

@@ -4,3 +4,4 @@ rules.json
 data/
 *.log
 .DS_Store
+.wrangler
