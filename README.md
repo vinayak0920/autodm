@@ -247,9 +247,19 @@ npm run cloud
 
 Storage is a JSON file in `DATA_DIR` by default, or MongoDB when `MONGODB_URI` is set. Run **one instance** per database: duplicate protection lives in memory and is written behind.
 
+### Deploy on Vercel
+
+This is how apavin.com/autodm runs. `api/index.js` serves the whole hosted mode as one Vercel function, `vercel.json` routes every path to it and runs a daily cron for token refresh. Nothing is kept in memory between requests: each one reads from MongoDB and saves before it answers, and writes merge field by field so requests running at the same time keep each other's changes.
+
+1. Import the repository in Vercel (framework preset: Other). No build step.
+2. Add the environment variables from `.env.cloud.example`, plus `MONGODB_URI` (required here) and `CRON_SECRET` (any random string; Vercel sends it to the cron).
+3. Deploy. If the app lives under another site's path, as at apavin.com, rewrite `/autodm/*` from that site to this project (see "Hosting it behind your own login").
+
+Works on the Hobby plan for personal use; Vercel's terms ask for Pro when the project is commercial.
+
 ### Deploy on Cloudflare
 
-AutoDM runs as a [Cloudflare Container](https://developers.cloudflare.com/containers/) behind a small Worker (`deploy/cloudflare/worker.js`, config in `wrangler.jsonc`). One named instance handles everything and sleeps after 30 idle minutes; state lives in MongoDB, so it carries on after waking. Needs the Workers Paid plan.
+AutoDM runs as a [Cloudflare Container](https://developers.cloudflare.com/containers/) behind a small Worker (`deploy/cloudflare/worker.js`, config in `wrangler.jsonc`). One named instance handles everything and sleeps after 30 idle minutes; state lives in MongoDB, so it carries on after waking. A daily cron trigger (03:17 UTC) wakes it so Instagram tokens are refreshed even on accounts that get no comments for weeks. Needs the Workers Paid plan.
 
 1. Edit `vars` in `wrangler.jsonc` (your `PUBLIC_URL`, `SSO_START_URL`).
 2. Add the secrets once: `npx wrangler secret put IG_APP_ID`, then the same for `IG_APP_SECRET`, `WEBHOOK_VERIFY_TOKEN`, `SESSION_SECRET`, `ENCRYPTION_KEY`, `SSO_SECRET` and `MONGODB_URI`. In MongoDB Atlas, allow access from anywhere (0.0.0.0/0), because container IPs are not fixed.
@@ -292,7 +302,8 @@ See [`.env.cloud.example`](.env.cloud.example). The ones people ask about: `MAX_
 | `src/cloud/oauth.js` | Business Login for Instagram: authorize URL, code exchange, 60-day token. |
 | `src/cloud/engine.js` | One rules engine per connected account, weekly token refresh, reconnect detection. |
 | `src/cloud/server.js` | Pages, SSO, the JSON API, webhooks and Meta's deauthorize and data deletion callbacks. |
-| `src/cloud/store.js` | In-memory state written behind to a JSON file or MongoDB. |
+| `src/cloud/store.js` | State in memory, saved to a JSON file or MongoDB with merging writes. |
+| `api/index.js`, `vercel.json` | Hosted mode as one Vercel function, plus the daily token refresh cron. |
 | `src/cloud/public/` | Landing page and dashboard. Plain HTML, CSS and JS, no build step, fonts bundled. |
 
 ## Contributing
