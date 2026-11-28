@@ -58,9 +58,10 @@ function publicAccount(a, engine) {
   };
 }
 
-export function createCloudServer({ config, store, engine, cipher, log }) {
+// `background` receives work that continues after the response is sent (webhook processing).
+// The long-running server just lets it run; serverless hands it to waitUntil.
+export function createCloudServer({ config, store, engine, cipher, log, background = (p) => p }) {
   const base = config.basePath;
-  const usedSso = new Map(); // single-use SSO tokens: jti -> exp
 
   const templates = {};
   const page = (name, vars = {}) => {
@@ -139,7 +140,7 @@ export function createCloudServer({ config, store, engine, cipher, log }) {
     }
     send(res, 200, 'EVENT_RECEIVED');
     log.debug('Webhook payload:', JSON.stringify(payload));
-    engine.handlePayload(payload).catch((err) => log.error('Webhook processing failed:', err));
+    background(engine.handlePayload(payload).catch((err) => log.error('Webhook processing failed:', err)));
   }
 
   function handleConnect(req, res, session) {
@@ -475,9 +476,7 @@ export function createCloudServer({ config, store, engine, cipher, log }) {
         const t = verifyToken(url.searchParams.get('token') || '', config.ssoSecret);
         const fresh = t?.sub && t.exp && t.exp - now() <= 600;
         const jti = (url.searchParams.get('token') || '').split('.')[1];
-        if (!fresh || usedSso.has(jti)) return redirect(res, config.ssoStartUrl);
-        usedSso.set(jti, t.exp);
-        for (const [k, exp] of usedSso) if (exp < now()) usedSso.delete(k);
+        if (!fresh || !(await store.claimOnce(`sso:${jti}`, t.exp * 1000))) return redirect(res, config.ssoStartUrl);
         return redirect(res, `${base}/app`, { 'Set-Cookie': startSession(t) });
       }
 
