@@ -12,6 +12,7 @@ import { loadCloudConfig } from '../src/cloud/config.js';
 import { signToken } from '../src/cloud/security.js';
 import { sign } from '../src/server.js';
 import { CloudStore, mongoBackend } from '../src/cloud/store.js';
+import { fakeMongo } from './fake-mongo.js';
 
 const APP_SECRET = 'meta-app-secret';
 const SSO = 'sso-shared-secret-for-tests';
@@ -403,18 +404,7 @@ test('self-host password mode', async () => {
 });
 
 test('MongoDB backend writes and reads through the same interface', async () => {
-  const docs = {};
-  const collection = (name) => {
-    docs[name] = docs[name] || new Map();
-    const m = docs[name];
-    return {
-      createIndex: async () => {},
-      find: () => ({ toArray: async () => [...m.values()].map((d) => structuredClone(d)) }),
-      replaceOne: async (q, doc) => m.set(q._id, { _id: q._id, ...structuredClone(doc) }),
-      deleteOne: async (q) => m.delete(q._id),
-    };
-  };
-  const client = { db: () => ({ collection }), close: async () => {} };
+  const { docs, client } = fakeMongo();
   const backend = await mongoBackend('', 'autodm', { client });
   const s1 = new CloudStore(backend);
   await s1.load();
@@ -433,4 +423,40 @@ test('MongoDB backend writes and reads through the same interface', async () => 
   await s2.flush();
   assert.equal(docs.autodm_accounts.size, 0);
   assert.equal(docs.autodm_state.size, 0);
+});
+
+test('MongoDB backend: two requests saving at once keep both changes', async () => {
+  const { client } = fakeMongo();
+  const backend = await mongoBackend('', 'autodm', { client });
+  const setup = new CloudStore(backend);
+  await setup.load();
+  setup.saveAccount({ id: 'a1', ownerId: 'u', username: 'x', status: 'active', rules: [{ name: 'old' }], stats: { sent: 3, failed: 0 } });
+  await setup.flush();
+
+  // Two serverless requests load the same data, then each saves.
+  const page = new CloudStore(backend);
+  const webhook = new CloudStore(backend);
+  await Promise.all([page.load(), webhook.load()]);
+  const acc = page.getAccount('a1');
+  acc.rules = [{ name: 'new' }];
+  page.saveAccount(acc);
+  page.stateFor('a1').setCooldown('rule.with.dots:p1');
+  webhook.patchAccount('a1', { inc: { 'stats.sent': 1 }, set: { 'stats.lastEventAt': 9 } });
+  webhook.stateFor('a1').markSeen('c:2');
+  webhook.addActivity('a1', { type: 'sent', at: 9 });
+  await webhook.flush();
+  await page.flush();
+
+  const after = new CloudStore(backend);
+  await after.load();
+  const a = after.getAccount('a1');
+  assert.deepEqual(a.rules, [{ name: 'new' }], 'the rules saved on the page survive');
+  assert.equal(a.stats.sent, 4, 'the webhook count survives the page save');
+  assert.equal(a.stats.lastEventAt, 9);
+  assert.ok(after.stateFor('a1').hasSeen('c:2'));
+  assert.ok(after.stateFor('a1').onCooldown('rule.with.dots:p1', 60), 'keys with dots round-trip');
+  assert.equal(after.activityFor('a1').length, 1);
+
+  assert.equal(await after.claimOnce('sso:abc', Date.now() + 60000), true);
+  assert.equal(await page.claimOnce('sso:abc', Date.now() + 60000), false, 'single use across instances');
 });
