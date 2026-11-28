@@ -231,6 +231,8 @@ Meta webhook ──► /autodm/webhook ──► the account's rules ──► p
 
 ### Set up the Meta app (once)
 
+> **Meta apps created since late October 2026 only get Unified login** ("API setup with Instagram login is not available for newer apps"). For those, set `IG_LOGIN_CONFIG_ID` to the id of a Facebook Login for Business configuration, use the app's main App ID and App secret, and follow [docs/app-review.md](docs/app-review.md). People then connect through Meta's login screen and pick their Instagram account; calls go to graph.facebook.com and the token does not expire. The steps below are for older apps that still have Instagram login.
+
 1. [developers.facebook.com/apps](https://developers.facebook.com/apps) → **Create app** → use case **Manage messaging and content on Instagram**.
 2. **Instagram → API setup with Instagram login → Set up Instagram business login.** Add the redirect URL `https://YOUR_DOMAIN/autodm/oauth/callback`. Copy the Instagram app ID and secret into `IG_APP_ID` and `IG_APP_SECRET`.
 3. **Configure webhooks:** callback `https://YOUR_DOMAIN/autodm/webhook`, verify token = `WEBHOOK_VERIFY_TOKEN`, subscribe to `comments` and `messages`.
