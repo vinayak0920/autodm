@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { verifySignature, safeEqual } from '../server.js';
 import { validateRules, findRule, render, pick, TRIGGERS } from '../rules.js';
 import { signToken, verifyToken, parseCookies, parseSignedRequest, randomId } from './security.js';
-import { authorizeUrl, exchangeCode } from './oauth.js';
+import { authorizeUrl, exchangeCode, exchangeUnifiedCode, assignedInstagramAccounts } from './oauth.js';
 import { InstagramClient } from '../instagram.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
@@ -146,7 +146,17 @@ export function createCloudServer({ config, store, engine, cipher, log, backgrou
   function handleConnect(req, res, session) {
     // The account limit is checked after login, once we know which Instagram account it is.
     const state = signToken({ sub: session.sub, n: randomId(), exp: now() + 600 }, config.sessionSecret);
-    return redirect(res, authorizeUrl({ appId: config.appId, redirectUri: `${config.appUrl}/oauth/callback`, state, authHost: config.authHost }));
+    return redirect(
+      res,
+      authorizeUrl({
+        appId: config.appId,
+        redirectUri: `${config.appUrl}/oauth/callback`,
+        state,
+        authHost: config.authHost,
+        configId: config.loginConfigId,
+        fbAuthHost: config.fbAuthHost,
+      }),
+    );
   }
 
   async function handleOAuthCallback(req, res, url, session) {
@@ -157,6 +167,7 @@ export function createCloudServer({ config, store, engine, cipher, log, backgrou
     if (q.get('error')) return redirect(res, `${base}/app?notice=cancelled`);
     const code = q.get('code');
     if (!code) return redirect(res, `${base}/app?notice=cancelled`);
+    if (config.unified) return handleUnifiedCallback(res, code, session);
 
     let token;
     try {
@@ -182,7 +193,6 @@ export function createCloudServer({ config, store, engine, cipher, log, backgrou
       return redirect(res, `${base}/app?notice=connect_failed`);
     }
     const id = String(me.user_id || token.userId);
-    const existing = store.getAccount(id);
     const owned = store.accountsFor(session.sub).filter((a) => a.id !== id);
     if (owned.length >= config.maxAccountsPerUser) return redirect(res, `${base}/app?notice=limit`);
 
@@ -195,6 +205,59 @@ export function createCloudServer({ config, store, engine, cipher, log, backgrou
     }
 
     const granted = token.permissions || [];
+    const missing = granted.length ? ['instagram_business_manage_messages', 'instagram_business_manage_comments'].filter((p) => !granted.includes(p)) : [];
+    saveConnected(session, { id, username: me.username, name: me.name, picture: me.profile_picture_url, accountType: me.account_type }, token, { subscribed, missing, login: 'instagram' });
+    return redirect(res, `${base}/app?notice=${subscribed ? 'connected' : 'connected_unsubscribed'}&account=${encodeURIComponent(id)}`);
+  }
+
+  /** Unified login: one login can grant several Instagram accounts; connect each, up to the limit. */
+  async function handleUnifiedCallback(res, code, session) {
+    const graph = { graphHost: config.apiHost, apiVersion: config.apiVersion };
+    let token;
+    let granted;
+    try {
+      token = await exchangeUnifiedCode({ appId: config.appId, appSecret: config.appSecret, redirectUri: `${config.appUrl}/oauth/callback`, code, ...graph });
+      granted = await assignedInstagramAccounts({ token: token.accessToken, ...graph });
+    } catch (err) {
+      log.error(`Meta login failed: ${err.message}`);
+      return redirect(res, `${base}/app?notice=connect_failed`);
+    }
+    if (!granted.length) return redirect(res, `${base}/app?notice=no_account`);
+
+    const ig = new InstagramClient({ apiHost: config.apiHost, apiVersion: config.apiVersion, getToken: () => token.accessToken, log, retryDelayMs: config.retryDelayMs });
+    let first;
+    for (const g of granted) {
+      const owned = store.accountsFor(session.sub).filter((a) => a.id !== g.id);
+      if (owned.length >= config.maxAccountsPerUser) break;
+      let profile = {};
+      try {
+        profile = await ig.request('GET', g.id, { query: { fields: 'username,name,profile_picture_url' } });
+      } catch (err) {
+        log.debug(`Could not read profile of ${g.id}: ${err.message}`);
+      }
+      let subscribed = true;
+      try {
+        await ig.subscribe(g.id, 'comments,messages', { json: true });
+      } catch (err) {
+        subscribed = false;
+        log.warn(`@${profile.username || g.username}: webhook subscription failed: ${err.message}`);
+      }
+      saveConnected(session, { id: g.id, username: profile.username || g.username, name: profile.name, picture: profile.profile_picture_url }, token, {
+        subscribed,
+        missing: [],
+        login: 'unified',
+      });
+      first ??= { id: g.id, subscribed };
+    }
+    if (!first) return redirect(res, `${base}/app?notice=limit`);
+    return redirect(res, `${base}/app?notice=${first.subscribed ? 'connected' : 'connected_unsubscribed'}&account=${encodeURIComponent(first.id)}`);
+  }
+
+  /** Save a freshly connected account, keeping rules and stats when the same owner reconnects. */
+  function saveConnected(session, me, token, { subscribed, missing, login }) {
+    const id = me.id;
+    const existing = store.getAccount(id);
+    const same = existing?.ownerId === session.sub;
     const account = {
       ...(existing || {}),
       id,
@@ -202,21 +265,24 @@ export function createCloudServer({ config, store, engine, cipher, log, backgrou
       ownerEmail: session.email,
       username: me.username || existing?.username || '',
       name: me.name || '',
-      picture: me.profile_picture_url || '',
-      accountType: me.account_type || '',
+      picture: me.picture || '',
+      accountType: me.accountType || '',
+      login,
+      fbUserId: token.fbUserId || '',
       token: cipher.encrypt(token.accessToken),
-      tokenExpiresAt: token.expiresAt,
+      // null: Unified login tokens do not expire, so the refresh job skips them.
+      tokenExpiresAt: token.expiresAt ?? null,
       tokenRefreshedAt: Date.now(),
       status: 'active',
       subscribed,
-      missingPermissions: granted.length ? ['instagram_business_manage_messages', 'instagram_business_manage_comments'].filter((p) => !granted.includes(p)) : [],
-      connectedAt: existing?.ownerId === session.sub ? existing.connectedAt : Date.now(),
-      rules: existing?.ownerId === session.sub ? existing.rules || [] : starterRules(),
+      missingPermissions: missing,
+      connectedAt: same ? existing.connectedAt : Date.now(),
+      rules: same ? existing.rules || [] : starterRules(),
       rulesVersion: (existing?.rulesVersion || 0) + 1,
-      paused: existing?.ownerId === session.sub ? existing.paused : false,
-      stats: existing?.ownerId === session.sub ? existing.stats : { sent: 0, failed: 0 },
+      paused: same ? existing.paused : false,
+      stats: same ? existing.stats : { sent: 0, failed: 0 },
     };
-    if (existing && existing.ownerId !== session.sub) {
+    if (existing && !same) {
       // They proved control of this Instagram account by logging in to it; it moves to this Apavin user.
       log.info(`@${account.username} moved to a new owner`);
       store.removeAccount(id);
@@ -224,7 +290,6 @@ export function createCloudServer({ config, store, engine, cipher, log, backgrou
     store.saveAccount(account);
     engine.forget(id);
     log.info(`@${account.username} connected`);
-    return redirect(res, `${base}/app?notice=${subscribed ? 'connected' : 'connected_unsubscribed'}&account=${encodeURIComponent(id)}`);
   }
 
   function starterRules() {
@@ -365,7 +430,7 @@ export function createCloudServer({ config, store, engine, cipher, log, backgrou
 
     if (action === 'media' && req.method === 'GET') {
       try {
-        const data = await engine.clientFor(account, { dryRun: false }).listMedia(30);
+        const data = await engine.clientFor(account, { dryRun: false }).listMedia(30, config.unified ? account.id : 'me');
         const media = (data.data || []).map((m) => ({
           id: m.id,
           caption: (m.caption || '').slice(0, 120),
@@ -416,10 +481,10 @@ export function createCloudServer({ config, store, engine, cipher, log, backgrou
     const data = parseSignedRequest(new URLSearchParams(raw).get('signed_request'), config.appSecret);
     if (!data?.user_id) return send(res, 400, 'bad signed_request');
     const id = String(data.user_id);
-    const account = store.getAccount(id);
-    if (account) {
-      store.removeAccount(id);
-      engine.forget(id);
+    // Instagram login sends the Instagram account id; Unified login sends the person's Facebook user id.
+    for (const account of store.allAccounts().filter((a) => a.id === id || (a.fbUserId && a.fbUserId === id))) {
+      store.removeAccount(account.id);
+      engine.forget(account.id);
       log.info(`@${account.username} removed by Meta ${kind} callback`);
     }
     if (kind === 'deauthorize') return send(res, 200, 'ok');

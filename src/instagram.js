@@ -114,15 +114,22 @@ export class InstagramClient {
     return this.post(`${commentId}/replies`, { message });
   }
 
-  /** Recent posts and reels of the connected account, for picking which posts a rule runs on. */
-  listMedia(limit = 24) {
-    return this.request('GET', 'me/media', {
+  /**
+   * Recent posts and reels of the connected account, for picking which posts a rule runs on.
+   * Pass the account id on Unified login, where the token belongs to a system user and /me is not the account.
+   */
+  listMedia(limit = 24, owner = 'me') {
+    return this.request('GET', `${owner}/media`, {
       query: { fields: 'id,caption,media_type,media_product_type,thumbnail_url,media_url,permalink,timestamp', limit: String(limit) },
     });
   }
 
-  /** Ask Meta to send this account's comment and message webhooks to the app. */
-  subscribe(accountId, fields = 'comments,messages') {
+  /**
+   * Ask Meta to send this account's comment and message webhooks to the app.
+   * Unified login (graph.facebook.com) takes the fields as a JSON list in the body.
+   */
+  subscribe(accountId, fields = 'comments,messages', { json = false } = {}) {
+    if (json) return this.request('POST', `${accountId}/subscribed_apps`, { body: { subscribed_fields: fields.split(',') } });
     return this.request('POST', `${accountId}/subscribed_apps`, { query: { subscribed_fields: fields } });
   }
 

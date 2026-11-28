@@ -100,6 +100,7 @@ export function createEngine({ config, store, cipher, log }) {
   async function refreshTokens() {
     for (const account of store.allAccounts()) {
       if (account.status !== 'active' || !account.token) continue;
+      if (account.login === 'unified' || account.tokenExpiresAt === null) continue; // Unified login tokens do not expire
       if (Date.now() - (account.tokenRefreshedAt || 0) < 7 * DAY) continue;
       try {
         const ig = clientFor(account, { dryRun: false });
