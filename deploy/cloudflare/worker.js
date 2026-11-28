@@ -52,4 +52,14 @@ export default {
   fetch(request, env) {
     return env.AUTODM.getByName('main').fetch(request);
   },
+  // Daily cron (wrangler.jsonc "triggers"). The container refreshes Instagram tokens when it
+  // starts and every 6 hours while awake, but it sleeps when idle. Waking it once a day means
+  // an account with no comments for weeks still gets its 60-day token refreshed in time.
+  scheduled(controller, env, ctx) {
+    ctx.waitUntil(
+      env.AUTODM.getByName('main')
+        .fetch('http://container/health')
+        .then((res) => res.body?.cancel()),
+    );
+  },
 };
