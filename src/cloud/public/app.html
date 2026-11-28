@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoDM dashboard · Apavin</title><meta name="robots" content="noindex">
+<link rel="icon" href="{{BASE}}/assets/apavin-logo.png">
+<link rel="preload" href="{{BASE}}/assets/hanken-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{BASE}}/assets/styles.css"></head>
+<body class="app" data-base="{{BASE}}">
+<header class="top"><div class="wrap"><div class="bar">
+  <a class="brand" href="https://apavin.com"><img src="{{BASE}}/assets/apavin-logo.png" alt="" width="40" height="22">apavin<small>AutoDM</small></a>
+  <nav>
+    <span class="link hide-sm muted" id="who" style="font-size:14px"></span>
+    <a class="link hide-sm" href="{{GITHUB_URL}}">GitHub</a>
+    <form method="post" action="{{BASE}}/logout" style="margin:0"><button class="btn sm" type="submit">Sign out</button></form>
+  </nav>
+</div></div></header>
+<main class="wrap app-main" id="root"><div class="center"><div class="spin" aria-label="Loading"></div></div></main>
+<script src="{{BASE}}/assets/app.js" defer></script>
+</body></html>

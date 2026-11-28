@@ -1,0 +1,45 @@
+{
+  "rules": [
+    {
+      "name": "free-guide",
+      "trigger": "comment",
+      "keywords": ["guide", "link"],
+      "dm": [
+        "Hey {username|there}! 👋 Here's the free guide you asked for.",
+        "Hi {username|there}! Thanks for the comment, here's your guide 🎁"
+      ],
+      "link": { "title": "Get the guide", "url": "https://example.com/guide" },
+      "publicReply": ["Sent! Check your DMs 📩", "Just sent it to your inbox ✨", "Check your DMs 🙌"],
+      "cooldownMinutes": 60
+    },
+    {
+      "name": "reel-specific",
+      "enabled": false,
+      "trigger": "comment",
+      "keywords": ["recipe"],
+      "posts": ["PUT_A_MEDIA_ID_HERE"],
+      "dm": "Here's the full recipe from that reel 🍝 https://example.com/recipe"
+    },
+    {
+      "name": "price-question",
+      "trigger": "dm",
+      "keywords": ["price", "cost", "how much"],
+      "dm": "Thanks for asking! Our full price list is here 👇",
+      "link": { "title": "See prices", "url": "https://example.com/pricing" }
+    },
+    {
+      "name": "story-reply",
+      "trigger": "story_reply",
+      "match": "any",
+      "dm": "Thanks for replying to my story! 💛 I'll get back to you soon.",
+      "cooldownMinutes": 720
+    },
+    {
+      "name": "story-mention",
+      "trigger": "story_mention",
+      "match": "any",
+      "dm": "Thank you so much for the mention! 🙏",
+      "cooldownMinutes": 1440
+    }
+  ]
+}

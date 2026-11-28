@@ -1,0 +1,47 @@
+{
+  "name": "autodm",
+  "version": "1.0.0",
+  "description": "AutoDM by Apavin: free, open-source Instagram comment-to-DM and keyword auto-reply on the official Instagram API. Self-host for one account or run the hosted multi-account mode.",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": {
+    "autodm": "src/index.js",
+    "autodm-cloud": "src/cloud/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "DRY_RUN=true LOG_LEVEL=debug node src/index.js",
+    "test": "node --test test/*.test.js",
+    "test-webhook": "node scripts/test-webhook.js",
+    "refresh-token": "node scripts/refresh-token.js",
+    "subscribe": "node scripts/subscribe.js",
+    "cloud": "node src/cloud/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "apavin",
+    "auto-dm",
+    "autodm",
+    "comment-to-dm",
+    "dm",
+    "instagram",
+    "instagram-api",
+    "instagram-business-login",
+    "manychat-alternative",
+    "multi-account",
+    "self-hosted",
+    "webhook"
+  ],
+  "license": "MIT",
+  "optionalDependencies": {
+    "mongodb": "^6.10.0"
+  },
+  "homepage": "https://apavin.com/autodm",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vinayak0920/autodm.git"
+  },
+  "author": "Vinayak Kaushal <vinayak@apavin.com> (https://apavin.com)"
+}
