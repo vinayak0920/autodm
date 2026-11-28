@@ -19,6 +19,7 @@
     expired: ['warn', 'That connection link expired. Click Connect Instagram again.'],
     connect_failed: ['bad', 'Instagram did not finish the connection. Make sure the account is Business or Creator, then try again.'],
     limit: ['warn', 'You have reached the account limit. Disconnect one in Settings to add another.'],
+    no_account: ['bad', 'Meta did not share an Instagram account. Connect again and tick your Instagram account on the screen that lists your accounts.'],
   };
   const TEMPLATES = {
     comment: () => ({ name: 'Comment to DM', enabled: true, trigger: 'comment', match: 'contains', keywords: ['link'], posts: [], dm: ['Hey {username|there}! Here is the link you asked for.'], link: { title: 'Open link', url: '' }, publicReply: ['Sent! Check your DMs'], cooldownMinutes: 60 }),
