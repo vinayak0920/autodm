@@ -7,14 +7,14 @@ import { createCipher } from './security.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-export async function createCloudApp({ env = process.env, config: given, log, backend: injected }) {
+export async function createCloudApp({ env = process.env, config: given, log, backend: injected, background }) {
   const config = given || loadCloudConfig(env);
   const backend = injected || (config.mongoUri ? await mongoBackend(config.mongoUri, config.mongoDb) : fileBackend(config.dataDir));
   const store = new CloudStore(backend, { log });
   await store.load();
   const cipher = createCipher(config.encryptionKey);
   const engine = createEngine({ config, store, cipher, log });
-  const server = createCloudServer({ config, store, engine, cipher, log });
+  const server = createCloudServer({ config, store, engine, cipher, log, background });
 
   const timers = [];
   return {
