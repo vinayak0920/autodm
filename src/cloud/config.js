@@ -10,6 +10,11 @@ export function loadCloudConfig(env = process.env) {
   basePath = basePath.replace(/\/$/, '');
 
   const authMode = env.AUTH_MODE || (env.SSO_SECRET ? 'sso' : 'password');
+  // Meta apps created since late October 2026 only offer Unified login (Facebook Login for
+  // Business with a configuration). Its configuration id switches the connect flow and the
+  // Graph host; without it AutoDM uses Business Login for Instagram, as older apps can.
+  const loginConfigId = (env.IG_LOGIN_CONFIG_ID || env.META_LOGIN_CONFIG_ID || '').trim();
+  const unified = Boolean(loginConfigId);
   const config = {
     port: env.PORT !== undefined && env.PORT !== '' ? Number(env.PORT) : 3000,
     publicUrl,
@@ -32,7 +37,10 @@ export function loadCloudConfig(env = process.env) {
     // Meta caps automated Instagram DMs per account per hour; stay under it.
     maxSendsPerHour: Number(env.MAX_SENDS_PER_HOUR) || 190,
     dryRun: bool(env.DRY_RUN, false),
-    apiHost: (env.GRAPH_API_HOST || 'https://graph.instagram.com').replace(/\/$/, ''),
+    loginConfigId,
+    unified,
+    apiHost: (env.GRAPH_API_HOST || (unified ? 'https://graph.facebook.com' : 'https://graph.instagram.com')).replace(/\/$/, ''),
+    fbAuthHost: (env.FB_AUTH_HOST || 'https://www.facebook.com').replace(/\/$/, ''),
     apiVersion: env.GRAPH_API_VERSION || 'v23.0',
     authHost: (env.IG_AUTH_HOST || 'https://www.instagram.com').replace(/\/$/, ''),
     tokenHost: (env.IG_TOKEN_HOST || 'https://api.instagram.com').replace(/\/$/, ''),
