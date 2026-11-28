@@ -6,6 +6,8 @@
   "main": "deploy/cloudflare/worker.js",
   "compatibility_date": "2026-11-24",
   "observability": { "enabled": true },
+  // Wakes the container daily so Instagram tokens get refreshed even with no traffic (UTC).
+  "triggers": { "crons": ["17 3 * * *"] },
   "containers": [
     {
       "class_name": "AutoDM",
