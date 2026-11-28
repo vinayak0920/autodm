@@ -57,15 +57,16 @@ export function createEngine({ config, store, cipher, log }) {
     if (!account) return;
     const text = typeof e.text === 'string' ? e.text.slice(0, 140) : undefined;
     store.addActivity(accountId, { at: e.at, type: e.type, rule: e.rule, trigger: e.trigger, who: e.who, text, error: e.error });
-    account.stats = account.stats || { sent: 0, failed: 0 };
-    if (e.type === 'sent') account.stats.sent++;
-    if (e.type === 'failed') account.stats.failed++;
-    account.stats.lastEventAt = e.at;
+    // Patched field by field: a full save here could undo rules the owner saved a moment ago.
+    const inc = {};
+    if (e.type === 'sent') inc['stats.sent'] = 1;
+    if (e.type === 'failed') inc['stats.failed'] = 1;
+    const set = { 'stats.lastEventAt': e.at };
     if (e.code === 190) {
-      account.status = 'reconnect';
+      set.status = 'reconnect';
       log.warn(`@${account.username}: Instagram token stopped working; marked for reconnect`);
     }
-    store.saveAccount(account);
+    store.patchAccount(accountId, { inc, set });
   }
 
   /** Webhook payload from Meta, possibly with entries for several accounts. */
@@ -104,16 +105,18 @@ export function createEngine({ config, store, cipher, log }) {
         const ig = clientFor(account, { dryRun: false });
         const res = await ig.refreshToken(cipher.decrypt(account.token));
         if (res?.access_token) {
-          account.token = cipher.encrypt(res.access_token);
-          account.tokenRefreshedAt = Date.now();
-          account.tokenExpiresAt = Date.now() + (Number(res.expires_in) || 60 * 86400) * 1000;
-          store.saveAccount(account);
+          store.patchAccount(account.id, {
+            set: {
+              token: cipher.encrypt(res.access_token),
+              tokenRefreshedAt: Date.now(),
+              tokenExpiresAt: Date.now() + (Number(res.expires_in) || 60 * 86400) * 1000,
+            },
+          });
           log.info(`@${account.username}: token refreshed`);
         }
       } catch (err) {
         if (isAuthError(err)) {
-          account.status = 'reconnect';
-          store.saveAccount(account);
+          store.patchAccount(account.id, { set: { status: 'reconnect' } });
           log.warn(`@${account.username}: token refresh refused, marked for reconnect`);
         } else {
           log.debug(`@${account.username}: token refresh skipped: ${err.message}`);
