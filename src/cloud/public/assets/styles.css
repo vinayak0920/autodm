@@ -136,6 +136,7 @@ body.app { background: var(--paper); }
 .connect-card > div { padding: 32px; }
 .connect-card > div + div { border-left: var(--line); background: var(--cream); }
 .connect-card h2 { font-size: 34px; margin-bottom: 10px; }
+.connect-tip { margin: 18px 0 0; padding: 12px 14px; border: var(--line); border-radius: 12px; background: #fff; font-size: 14px; line-height: 1.5; }
 .checklist { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
 .checklist li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; }
 .checklist .n { width: 30px; height: 30px; border-radius: 9px; border: var(--line); background: #fff; display: grid; place-items: center; font-weight: 800; font-size: 14px; }

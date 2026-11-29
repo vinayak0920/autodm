@@ -72,6 +72,9 @@ export function createCloudServer({ config, store, engine, cipher, log, backgrou
       START_URL: config.authMode === 'sso' ? config.ssoStartUrl : `${base}/login`,
       GITHUB_URL: config.githubUrl,
       PUBLIC_URL: config.publicUrl,
+      LOGIN_STEP: config.unified
+        ? 'Click Connect and log in with your Instagram account on Meta\'s screen, then approve. AutoDM gets access to comments and messages, never your password.'
+        : 'Click Connect, log in on instagram.com and approve. AutoDM gets access to comments and messages, never your password.',
       ...vars,
     };
     return templates[name].replace(/\{\{(\w+)\}\}/g, (_, k) => escapeHtml(all[k] ?? ''));
@@ -372,6 +375,9 @@ export function createCloudServer({ config, store, engine, cipher, log, backgrou
         accounts: store.accountsFor(session.sub).map((a) => publicAccount(a, engine)),
         limits: { accounts: config.maxAccountsPerUser, rules: config.maxRulesPerAccount, sendsPerHour: config.maxSendsPerHour },
         authMode: config.authMode,
+        // Unified login opens Meta's dialog on facebook.com, which continues as whoever is
+        // signed in to Facebook in that browser; the connect page explains how to switch.
+        unifiedLogin: config.unified,
         githubUrl: config.githubUrl,
       });
     }

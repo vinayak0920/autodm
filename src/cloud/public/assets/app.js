@@ -19,7 +19,7 @@
     expired: ['warn', 'That connection link expired. Click Connect Instagram again.'],
     connect_failed: ['bad', 'Instagram did not finish the connection. Make sure the account is Business or Creator, then try again.'],
     limit: ['warn', 'You have reached the account limit. Disconnect one in Settings to add another.'],
-    no_account: ['bad', 'Meta did not share an Instagram account. Connect again and tick your Instagram account on the screen that lists your accounts.'],
+    no_account: ['bad', 'Meta did not share an Instagram account. Connect again and pick your Instagram account. If Meta shows a Facebook profile with no Instagram account to pick, tap your picture at the top, choose Add another account and log in with Instagram.'],
   };
   const TEMPLATES = {
     comment: () => ({ name: 'Comment to DM', enabled: true, trigger: 'comment', match: 'contains', keywords: ['link'], posts: [], dm: ['Hey {username|there}! Here is the link you asked for.'], link: { title: 'Open link', url: '' }, publicReply: ['Sent! Check your DMs'], cooldownMinutes: 60 }),
@@ -137,8 +137,11 @@
         ),
         h('div', {},
           h('h2', {}, 'Then connect'),
-          h('p', { style: 'margin:0 0 22px' }, 'You log in on instagram.com and approve access to comments and messages. AutoDM never sees your password, and you can disconnect any time.'),
+          h('p', { style: 'margin:0 0 22px' }, state.me.unifiedLogin
+            ? 'Log in with your Instagram account on Meta\'s screen and approve access to comments and messages. You do not need a Facebook account. AutoDM never sees your password, and you can disconnect any time.'
+            : 'You log in on instagram.com and approve access to comments and messages. AutoDM never sees your password, and you can disconnect any time.'),
           h('a', { class: 'btn dark big', href: `${BASE}/connect` }, 'Connect Instagram'),
+          state.me.unifiedLogin ? h('p', { class: 'connect-tip' }, h('b', {}, 'Facebook opened instead? '), 'Meta continues as whoever is signed in to Facebook in this browser. Tap your picture at the top of Meta\'s screen, choose Add another account, then log in with Instagram.') : null,
           h('p', { class: 'muted', style: 'font-size:13.5px;margin-top:18px' }, `Up to ${state.me.limits.accounts} Instagram accounts per Apavin login.`),
         ),
       ),
